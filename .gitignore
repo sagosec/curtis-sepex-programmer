@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+# local-only scratch; raw captures in captures/ ARE committed
+*.local.*
+ftdi-eeprom-backup*.bin
+
+# local backups (adapter serials etc.), never commit
+backups/
+# drive logs, scans and parameter dumps stay local unless deliberately published
+logs/
+dumps/
+*.gpx
+captures/private/
+# working brief for Claude Code; kept local
+CLAUDE.md
