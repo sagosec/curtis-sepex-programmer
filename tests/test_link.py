@@ -1,3 +1,4 @@
+import pathlib
 import re
 
 import pytest
@@ -46,8 +47,26 @@ def test_write_frames_refused():
     assert b"W" not in fake.sent
 
 
-def test_no_write_method():
-    assert not any("write" in name for name in dir(Link) if not name.startswith("_"))
+def test_send_write_is_the_only_write_method():
+    assert [n for n in dir(Link) if "write" in n and not n.startswith("_")] == ["send_write"]
+
+
+def test_send_write_refuses_anything_but_w():
+    fake, link = make()
+    link.wake()
+    for frame in (b":R011AG5E", b":PG2D"):
+        with pytest.raises(PermissionError):
+            link.send_write(frame)
+    assert b"R011A" not in fake.sent
+
+
+def test_only_the_writer_calls_send_write():
+    root = pathlib.Path(__file__).resolve().parent.parent
+    callers = {f.relative_to(root).as_posix()
+               for d in ("curtis_serial", "tools")
+               for f in (root / d).rglob("*.py")
+               if "send_write(" in f.read_text() and f.name != "link.py"}
+    assert callers == {"curtis_serial/writer.py"}
 
 
 def test_silent_controller_times_out_without_looping():

@@ -6,8 +6,9 @@ Protocol (docs/protocol.md):
   byte we send, and we echo each byte the CTL sends us.
 - Request  ':' <cmd> <args> 'G' <cc>    Reply ';' <hex> 'N' <cc>    then '$'.
 
-Phase 3 is read-only. This module can only send the identify (P) and read
-(R) commands. There's no write method, and _send_frame refuses anything else.
+Reads go through _send_frame, which only sends identify (P) and read (R).
+The one exception is send_write(), which sends a single W frame and is
+called only by curtis_serial.writer after its safety checks.
 Any echo mismatch or timeout aborts the transaction (no retry loops).
 """
 
@@ -92,6 +93,19 @@ class Link:
         req: Request = parse_request(frame)  # also verifies the checksum
         if req.cmd not in ALLOWED_CMDS:
             raise PermissionError(f"command {req.cmd!r} is not allowed (read-only link)")
+        self._send(frame)
+
+    def send_write(self, frame: bytes) -> None:
+        """Send ONE W frame (no reply, no '$': protocol.md W2).
+
+        The only way a W frame reaches the wire. It checks the frame is a
+        well-formed W with a valid checksum, but it does NOT check the
+        allowlist, bounds or speed: that's curtis_serial.writer's job, and
+        writer.write_param is the only caller (enforced by a test).
+        """
+        req = parse_request(frame)  # verifies the checksum
+        if req.cmd != "W" or len(req.args) != 6:
+            raise PermissionError(f"send_write only sends W frames, got {frame!r}")
         self._send(frame)
 
     def _recv_reply(self) -> bytes:

@@ -20,11 +20,11 @@ from __future__ import annotations
 import time
 from typing import Callable
 
-from .framing import build_write, parse_request
+from .framing import build_write
 from .link import Link, LinkError
 from .monitor import SPEED_INPUT_ADDR
 from .params import BY_NAME
-from .safety import ALLOWLIST, SPEED_MAX_GAP_S, SPEED_WINDOW_S, WriteRefused, check_write
+from .safety import SPEED_MAX_GAP_S, SPEED_WINDOW_S, WriteRefused, check_bounds, check_write
 
 W_SETTLE_S = 0.05     # handheld waited 20-50 ms after a W before the next ':'
 W_REPEAT_GAP_S = 0.18  # handheld sent the second W ~180 ms after the first
@@ -32,14 +32,6 @@ W_REPEAT_GAP_S = 0.18  # handheld sent the second W ~180 ms after the first
 
 class ReadBackMismatch(LinkError):
     pass
-
-
-def _check_bounds(name: str, raw: int) -> None:
-    b = ALLOWLIST[name]
-    if b.min is None or b.max is None:
-        raise WriteRefused(f"{name!r} has no confirmed bounds yet.")
-    if not (b.min <= raw <= b.max):
-        raise WriteRefused(f"{name!r} raw {raw} outside [{b.min}, {b.max}].")
 
 
 def sample_speed(link: Link, seconds: float = SPEED_WINDOW_S + 0.3,
@@ -56,15 +48,12 @@ def write_param(link: Link, name: str, new_raw: int,
                 confirm: Callable[[str, int, int], bool],
                 clock=time.monotonic) -> int:
     """Write one allowlisted parameter (raw value). Returns the read-back."""
-    if name not in ALLOWLIST:
-        raise WriteRefused(f"{name!r} is not on the write allowlist.")
+    check_bounds(name, new_raw)  # refuse a bad request before touching the link
     p = BY_NAME[name]
     old = link.read(p.address)
     if old == new_raw:
         raise WriteRefused(f"{name} is already raw {new_raw}; nothing to write.")
 
-    # Bounds first, so a bad request is refused before asking anyone.
-    _check_bounds(name, new_raw)
     if not confirm(name, old, new_raw):
         raise WriteRefused("Not confirmed by the operator.")
     # Speed window AFTER the human confirms, so it's fresh when W goes out.
@@ -72,11 +61,9 @@ def write_param(link: Link, name: str, new_raw: int,
     check_write(name, new_raw, samples, clock())
 
     frame = build_write(p.address, new_raw)
-    req = parse_request(frame)
-    assert req.cmd == "W" and int(req.args[:4], 16) == p.address
 
     # 1st W
-    link._send(frame)
+    link.send_write(frame)
     time.sleep(W_SETTLE_S)
     # one read in between, like the handheld; use it to re-check speed
     samples.append((clock(), link.read(SPEED_INPUT_ADDR)))
@@ -86,7 +73,7 @@ def write_param(link: Link, name: str, new_raw: int,
         raise WriteRefused(f"Stopped after the first W frame: {e}") from None
     time.sleep(max(0.0, W_REPEAT_GAP_S - W_SETTLE_S))
     # 2nd W (identical)
-    link._send(frame)
+    link.send_write(frame)
     time.sleep(W_SETTLE_S)
 
     back = link.read(p.address)
