@@ -10,6 +10,27 @@ handheld programmer. Tested on a Curtis 1268-5411 in a 48 V Cushman Hauler
 > safety features, damage hardware, or cause a crash. You do this at your
 > own risk. Read [docs/safety.md](docs/safety.md) before connecting anything.
 
+## Who this is for
+
+Owners of golf carts and utility vehicles with a **Curtis SepEx controller**
+(the 1268 family, found in some 36–48 V E-Z-GO, Cushman and similar
+vehicles) who want to read or change its settings **without a Curtis 1313
+handheld programmer or the 1314 PC programming station**. Common reasons:
+
+- changing **top speed**, **acceleration** or field settings, or finding out
+  why the cart won't go faster (see [docs/field-notes.md](docs/field-notes.md):
+  on the test cart, the speed setting wasn't the limit);
+- reading every parameter as a backup before anyone changes them;
+- logging live data (speed, armature and field current, battery voltage,
+  temperature) while driving;
+- building a **programming cable** from a cheap FTDI USB-serial adapter;
+- understanding the J3 port's **pinout and serial protocol** for your own
+  tools, dashboards or gauges.
+
+Only the 1268-5411 has been tested. Other 1268 variants will probably work
+the same way, but check with a read-only `ping` and `dump` before trusting
+anything else, and please open an issue with what you find.
+
 ## What works
 
 - **Protocol decoded:** 9600 8N1 inverted TTL, per-byte echo, `:`/`;` framed
